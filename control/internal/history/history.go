@@ -21,7 +21,6 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -38,6 +37,7 @@ import (
 
 	"corvus/control/internal/store"
 	"corvus/control/internal/traffic"
+	"corvus/control/internal/validate"
 )
 
 // Settings are stored in meta "retention".
@@ -62,19 +62,26 @@ func Load(ctx context.Context, s *store.Store) Settings {
 }
 
 func Validate(s *Settings) error {
+	var errs validate.Errors
 	switch s.LogMode {
 	case "off", "notable", "all":
 	default:
-		return fmt.Errorf("log mode must be off, notable or all")
+		errs = append(errs, validate.FieldError{Field: "log_mode", Code: "invalid", Message: "log mode must be off, notable or all"})
 	}
 	if s.LogDays < 1 || s.LogDays > 365 {
-		return fmt.Errorf("log retention must be 1-365 days")
+		errs = append(errs, validate.FieldError{Field: "log_days", Code: "invalid", Message: "log retention must be 1-365 days"})
 	}
 	if s.LogMaxMB < 50 || s.LogMaxMB > 1024*1024 {
-		return fmt.Errorf("log size limit must be 50 MB - 1 TB")
+		errs = append(errs, validate.FieldError{Field: "log_max_mb", Code: "invalid", Message: "log size limit must be 50 MB - 1 TB"})
 	}
-	if s.StatsDays < 1 || s.StatsDays > 400 || s.EventsDays < 1 || s.EventsDays > 400 {
-		return fmt.Errorf("statistics and event retention must be 1-400 days")
+	if s.StatsDays < 1 || s.StatsDays > 400 {
+		errs = append(errs, validate.FieldError{Field: "stats_days", Code: "invalid", Message: "statistics retention must be 1-400 days"})
+	}
+	if s.EventsDays < 1 || s.EventsDays > 400 {
+		errs = append(errs, validate.FieldError{Field: "events_days", Code: "invalid", Message: "event retention must be 1-400 days"})
+	}
+	if len(errs) > 0 {
+		return errs
 	}
 	return nil
 }
