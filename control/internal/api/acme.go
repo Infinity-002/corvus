@@ -224,6 +224,11 @@ func (s *Server) issueACME(w http.ResponseWriter, r *http.Request) {
 	if !decode(w, r, &in) {
 		return
 	}
+	name := strings.TrimSpace(in.Name)
+	if errs := certNameError(name); len(errs) > 0 {
+		fail(w, errs)
+		return
+	}
 	var c *store.Certificate
 	var created *store.DNSCredential
 	err := s.Store.WithTx(r.Context(), func(tx *store.Store) error {
@@ -232,7 +237,7 @@ func (s *Server) issueACME(w http.ResponseWriter, r *http.Request) {
 			return errs
 		}
 		var err error
-		c, created, err = s.createACMECertificate(r.Context(), tx, strings.TrimSpace(in.Name), o)
+		c, created, err = s.createACMECertificate(r.Context(), tx, name, o)
 		return err
 	})
 	if err != nil {
